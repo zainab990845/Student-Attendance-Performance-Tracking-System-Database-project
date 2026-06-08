@@ -1,0 +1,178 @@
+CREATE DATABASE StudentTrackingDB;
+USE StudentTrackingDB;
+3. Tables
+Students Table:
+CREATE TABLE Students (
+    StudentID INT AUTO_INCREMENT PRIMARY KEY,
+    Name VARCHAR(100),
+    RollNo VARCHAR(50) UNIQUE,
+    Department VARCHAR(100),
+    Semester INT
+);
+
+Subjects Table:
+CREATE TABLE Subjects (
+    SubjectID INT AUTO_INCREMENT PRIMARY KEY,
+    SubjectName VARCHAR(100),
+    CreditHours INT
+);
+
+Attendance Table:
+CREATE TABLE Attendance (
+    AttendanceID INT AUTO_INCREMENT PRIMARY KEY,
+    StudentID INT,
+    SubjectID INT,
+    AttendanceDate DATE,
+    Status ENUM('Present','Absent'),
+    FOREIGN KEY (StudentID) REFERENCES Students(StudentID),
+    FOREIGN KEY (SubjectID) REFERENCES Subjects(SubjectID)
+);
+
+Grades Table:
+CREATE TABLE Grades (
+    GradeID INT AUTO_INCREMENT PRIMARY KEY,
+    StudentID INT,
+    SubjectID INT,
+    Marks INT,
+    Grade CHAR(2),
+    FOREIGN KEY (StudentID) REFERENCES Students(StudentID),
+    FOREIGN KEY (SubjectID) REFERENCES Subjects(SubjectID)
+);
+Attendance Warnings Table:
+CREATE TABLE AttendanceWarnings (
+    WarningID INT AUTO_INCREMENT PRIMARY KEY,
+    StudentID INT,
+    Message VARCHAR(255),
+    WarningDate TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+Insert Data into the Tables
+INSERT INTO Students (Name, RollNo, Department, Semester) VALUES
+('Ali Raza','CS-001','Computer Science',5),
+('Sara Khan','CS-002','Computer Science',5),
+('Usman Ali','CS-003','Electrical Engineering',4),
+('Ayesha Noor','CS-004','IT',3),
+('Hassan Ahmed','CS-005','Software Engineering',6),
+('Fatima Zahra','CS-006','Computer Science',2),
+('Bilal Khan','CS-007','Electrical Engineering',5),
+('Zainab Ali','CS-008','IT',4),
+('Hamza Iqbal','CS-009','Software Engineering',3),
+('Maryam Noor','CS-010','Computer Science',6),
+('Abdullah Khan','CS-011','IT',5),
+('Hira Saeed','CS-012','Computer Science',2),
+('Ahmed Raza','CS-013','Electrical Engineering',3),
+('Sana Malik','CS-014','Software Engineering',4),
+('Danish Ali','CS-015','IT',6),
+('Laiba Hassan','CS-016','Computer Science',1),
+('Noman Shah','CS-017','Electrical Engineering',2),
+('Iqra Khan','CS-018','Software Engineering',5),
+('Saad Ahmed','CS-019','IT',3),
+('Maham Ali','CS-020','Computer Science',4);
+
+INSERT INTO Subjects (SubjectName, CreditHours) VALUES
+('Database Systems',3),
+('Computer Networks',3),
+('Operating Systems',4),
+('Software Engineering',3),
+('Data Structures',4);
+
+INSERT INTO Attendance (StudentID, SubjectID, AttendanceDate, Status) VALUES
+(1,1,'2026-06-01','Present'),
+(2,1,'2026-06-01','Absent'),
+(3,1,'2026-06-01','Present'),
+(4,1,'2026-06-01','Present'),
+(5,1,'2026-06-01','Absent'),
+(6,2,'2026-06-01','Present'),
+(7,2,'2026-06-01','Absent'),
+(8,2,'2026-06-01','Present'),
+(9,2,'2026-06-01','Present'),
+(10,2,'2026-06-01','Absent'),
+(11,3,'2026-06-01','Present'),
+(12,3,'2026-06-01','Present'),
+(13,3,'2026-06-01','Absent'),
+(14,3,'2026-06-01','Present'),
+(15,3,'2026-06-01','Absent'),
+(16,4,'2026-06-01','Present'),
+(17,4,'2026-06-01','Absent'),
+(18,4,'2026-06-01','Present'),
+(19,4,'2026-06-01','Present'),
+(20,4,'2026-06-01','Absent');
+
+INSERT INTO Grades (StudentID, SubjectID, Marks, Grade) VALUES
+(1,1,85,'A'),
+(2,1,55,'C'),
+(3,1,78,'B'),
+(4,1,92,'A'),
+(5,1,60,'C'),
+(6,2,88,'A'),
+(7,2,50,'D'),
+(8,2,74,'B'),
+(9,2,81,'A'),
+(10,2,66,'C'),
+(11,3,90,'A'),
+(12,3,72,'B'),
+(13,3,58,'C'),
+(14,3,95,'A'),
+(15,3,62,'C'),
+(16,4,80,'B'),
+(17,4,59,'C'),
+(18,4,77,'B'),
+(19,4,84,'A'),
+(20,4,69,'C');
+4. Trigger
+
+DROP TRIGGER IF EXISTS check_attendance_after_insert;
+
+DELIMITER $$
+
+CREATE TRIGGER check_attendance_after_insert
+AFTER INSERT ON Attendance
+FOR EACH ROW
+BEGIN
+    DECLARE total INT;
+    DECLARE present INT;
+    DECLARE percentage DECIMAL(5,2);
+
+    SELECT COUNT(*) INTO total FROM Attendance WHERE StudentID = NEW.StudentID;
+    SELECT COUNT(*) INTO present FROM Attendance 
+    WHERE StudentID = NEW.StudentID AND Status = 'Present';
+
+    IF total > 0 THEN
+        SET percentage = (present / total) * 100;
+
+        IF percentage < 75 THEN
+            INSERT INTO AttendanceWarnings(StudentID, Message)
+            VALUES (NEW.StudentID, CONCAT('Low attendance: ', percentage, '%'));
+        END IF;
+    END IF;
+END$$
+
+DELIMITER ;
+5. Views
+Student Attendance Report View:
+CREATE VIEW StudentAttendanceReport AS
+SELECT 
+    s.StudentID,
+    s.Name,
+    s.RollNo,
+    sub.SubjectName,
+    COUNT(a.AttendanceID) AS TotalClasses,
+    SUM(CASE WHEN a.Status='Present' THEN 1 ELSE 0 END) AS PresentClasses,
+    ROUND((SUM(CASE WHEN a.Status='Present' THEN 1 ELSE 0 END)/COUNT(a.AttendanceID))*100,2) AS AttendancePercentage
+FROM Students s
+JOIN Attendance a ON s.StudentID = a.StudentID
+JOIN Subjects sub ON sub.SubjectID = a.SubjectID
+GROUP BY s.StudentID, sub.SubjectID;
+
+Student Performance Report View:
+
+CREATE VIEW StudentPerformanceReport AS
+SELECT 
+    s.StudentID,
+    s.Name,
+    s.RollNo,
+    sub.SubjectName,
+    g.Marks,
+    g.Grade
+FROM Students s
+JOIN Grades g ON s.StudentID = g.StudentID
+JOIN Subjects sub ON sub.SubjectID = g.SubjectID;
